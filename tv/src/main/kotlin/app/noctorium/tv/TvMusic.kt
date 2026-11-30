@@ -10,6 +10,8 @@ import app.noctorium.domain.Track
 import app.noctorium.playback.PlaybackState
 import app.noctorium.playback.QueueState
 import app.noctorium.playlists.LocalPlaylist
+import app.noctorium.together.TogetherState
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 /**
@@ -67,7 +69,16 @@ interface TvMusic {
     fun seekTo(positionMs: Long)
     fun toggleShuffle()
     fun cycleRepeat()
+
+    /** The room this TV is in, with other people: see Listen together. */
+    val together: StateFlow<TogetherState> get() = NO_ROOM
+    fun startRoom() {}
+    fun joinRoom(code: String) {}
+    fun leaveRoom() {}
+    fun setRoomForEveryone(everyone: Boolean) {}
 }
+
+private val NO_ROOM: StateFlow<TogetherState> = MutableStateFlow(TogetherState())
 
 /** The TV's view of the app's own state. */
 class AppStateTvMusic(private val state: AppState) : TvMusic {
@@ -107,4 +118,10 @@ class AppStateTvMusic(private val state: AppState) : TvMusic {
     override fun seekTo(positionMs: Long) = state.seekTo(positionMs)
     override fun toggleShuffle() = state.toggleShuffle()
     override fun cycleRepeat() = state.cycleRepeat()
+
+    override val together get() = state.together
+    override fun startRoom() = state.startRoom()
+    override fun joinRoom(code: String) = state.joinRoom(code)
+    override fun leaveRoom() = state.leaveRoom()
+    override fun setRoomForEveryone(everyone: Boolean) = state.setRoomForEveryone(everyone)
 }

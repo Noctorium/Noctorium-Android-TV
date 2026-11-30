@@ -29,6 +29,7 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.QueueMusic
+import androidx.compose.material.icons.filled.Groups
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.LibraryMusic
 import androidx.compose.material.icons.filled.MusicNote
@@ -96,6 +97,7 @@ enum class TvPage(val label: String, val icon: ImageVector) {
     LIBRARY("Library", Icons.Filled.LibraryMusic),
     QUEUE("Queue", Icons.AutoMirrored.Filled.QueueMusic),
     RADIO("Radio", Icons.Filled.Radio),
+    TOGETHER("Listen together", Icons.Filled.Groups),
     SETTINGS("Settings", Icons.Filled.Settings),
 }
 
@@ -184,6 +186,7 @@ fun NoctoriumTv(music: TvMusic, openPhoneScreens: () -> Unit, modifier: Modifier
                     TvPage.LIBRARY -> LibraryPage(music) { tile -> openTile(tile) { music.playRecent(it.track, it.among) } }
                     TvPage.QUEUE -> QueuePage(music, played)
                     TvPage.RADIO -> RadioPage(music) { station -> music.playStation(station); played() }
+                    TvPage.TOGETHER -> TogetherPage(music)
                     TvPage.SETTINGS -> SettingsPage(openPhoneScreens)
                 }
             }
@@ -645,6 +648,62 @@ private fun RoundButton(icon: ImageVector, label: String, big: Boolean = false, 
         Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = label, modifier = Modifier.size(if (big) 34.dp else 24.dp))
         }
+    }
+}
+
+/** A room with other people: made here or joined by its code, and, in one, who is there. */
+@Composable
+private fun TogetherPage(music: TvMusic) {
+    val together by music.together.collectAsState()
+    var code by remember { mutableStateOf("") }
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+        item { PageTitle("Listen together", together.says) }
+        together.message?.let { item { Text(it, fontSize = 18.sp, color = Accent) } }
+        val view = together.view
+        if (view == null) {
+            item { PillButton("Start a room", "together:start") { if (!together.busy) music.startRoom() } }
+            item {
+                BasicTextField(
+                    value = code,
+                    onValueChange = { code = it.take(12) },
+                    singleLine = true,
+                    textStyle = MaterialTheme.typography.titleLarge.copy(color = Color.White),
+                    cursorBrush = SolidColor(Accent),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
+                    keyboardActions = KeyboardActions(onGo = { music.joinRoom(code) }),
+                    modifier = Modifier.width(420.dp).testTag("together:code"),
+                    decorationBox = { inner ->
+                        Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Raised).padding(horizontal = 20.dp, vertical = 16.dp)) {
+                            if (code.isEmpty()) Text("Room code", color = Quiet, style = MaterialTheme.typography.titleLarge)
+                            inner()
+                        }
+                    },
+                )
+            }
+            item { PillButton("Join", "together:join") { if (!together.busy) music.joinRoom(code) } }
+        } else {
+            item { Text(view.code, fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Accent) }
+            item { Note("Join at listen.noctorium.xyz or in any Noctorium, with this code.") }
+            items(view.members, key = { it.id }) { member ->
+                Text(if (member.host) "${member.name} (host)" else member.name, fontSize = 20.sp, color = Color.White)
+            }
+            if (together.isHost) item {
+                PillButton(if (view.room.everyone) "Keep the controls to yourself" else "Give everyone the controls", "together:everyone") { music.setRoomForEveryone(!view.room.everyone) }
+            }
+            item { PillButton("Leave", "together:leave", music::leaveRoom) }
+        }
+    }
+}
+
+@Composable
+private fun PillButton(text: String, tag: String, onClick: () -> Unit) {
+    Surface(
+        onClick = onClick,
+        modifier = Modifier.testTag(tag),
+        shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Accent, contentColor = Color.Black, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+    ) {
+        Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
     }
 }
 
