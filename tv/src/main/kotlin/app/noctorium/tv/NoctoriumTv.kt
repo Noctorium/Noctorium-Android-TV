@@ -53,6 +53,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +87,12 @@ import app.noctorium.domain.isArtistPage
 import app.noctorium.playback.PlaybackState
 import app.noctorium.playback.PlaybackStatus
 import app.noctorium.playback.RepeatMode
+import app.noctorium.settings.AccentPreset
+import app.noctorium.settings.NoctoriumPreferences
+import app.noctorium.settings.ThemePreset
+import app.noctorium.settings.onAccent
+import app.noctorium.settings.resolvedAccent
+import app.noctorium.settings.themeColours
 import coil.compose.AsyncImage
 import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
@@ -111,24 +119,42 @@ private class OpenedList(
     val rows: (suspend (List<Track>) -> List<TvRow>)? = null,
 )
 
-private val Night = Color(0xFF08070C)
-private val Raised = Color(0xFF16141F)
-private val Accent = Color(0xFF9D7BFF)
-private val Quiet = Color(0xFFB4AFC4)
+/** The TV's colours: the theme's, or with Noctorium's first theme on as it comes, the ones the TV has always had. */
+internal class TvColours(val page: Color, val raised: Color, val accent: Color, val onAccent: Color, val quiet: Color, val ink: Color) {
+    companion object {
+        val OWN = TvColours(Color(0xFF08070C), Color(0xFF16141F), Color(0xFF9D7BFF), Color.Black, Color(0xFFB4AFC4), Color.White)
+
+        fun of(preferences: NoctoriumPreferences): TvColours {
+            if (preferences.theme == ThemePreset.NOCTORIUM_NIGHT && preferences.accent == AccentPreset.THEME) return OWN
+            val theme = preferences.themeColours()
+            // No cover's colour here: an accent that follows the artwork is the theme's own.
+            val accent = preferences.resolvedAccent(null)
+            return TvColours(Color(theme.background), Color(theme.card), Color(accent), Color(onAccent(accent)), Color(theme.subtext), Color(theme.text))
+        }
+    }
+}
+
+private val LocalColours = staticCompositionLocalOf { TvColours.OWN }
+private val Page: Color @Composable get() = LocalColours.current.page
+private val Raised: Color @Composable get() = LocalColours.current.raised
+private val Accent: Color @Composable get() = LocalColours.current.accent
+private val OnAccent: Color @Composable get() = LocalColours.current.onAccent
+private val Quiet: Color @Composable get() = LocalColours.current.quiet
+private val Ink: Color @Composable get() = LocalColours.current.ink
 
 @Composable
-private fun TvTheme(content: @Composable () -> Unit) = MaterialTheme(
+private fun TvTheme(colours: TvColours, content: @Composable () -> Unit) = CompositionLocalProvider(LocalColours provides colours) { MaterialTheme(
     colorScheme = darkColorScheme(
         primary = Accent,
-        onPrimary = Color.Black,
+        onPrimary = OnAccent,
         surface = Raised,
-        onSurface = Color.White,
-        background = Night,
-        onBackground = Color.White,
+        onSurface = Ink,
+        background = Page,
+        onBackground = Ink,
         border = Accent,
     ),
     content = content,
-)
+) }
 
 /**
  * Noctorium on a television: a list of pages down the left, moved through with the remote's arrows, and the page on
@@ -138,7 +164,13 @@ private fun TvTheme(content: @Composable () -> Unit) = MaterialTheme(
  * settings.
  */
 @Composable
-fun NoctoriumTv(music: TvMusic, openPhoneScreens: () -> Unit, modifier: Modifier = Modifier) = TvTheme {
+fun NoctoriumTv(music: TvMusic, openPhoneScreens: () -> Unit, modifier: Modifier = Modifier) {
+    val preferences by music.look.collectAsState(NoctoriumPreferences())
+    TvTheme(TvColours.of(preferences)) { TvScreens(music, openPhoneScreens, modifier) }
+}
+
+@Composable
+private fun TvScreens(music: TvMusic, openPhoneScreens: () -> Unit, modifier: Modifier) {
     var page by rememberSaveable { mutableStateOf(TvPage.HOME) }
     var opened by remember { mutableStateOf<OpenedList?>(null) }
     val playback by music.playback.collectAsState()
@@ -170,7 +202,7 @@ fun NoctoriumTv(music: TvMusic, openPhoneScreens: () -> Unit, modifier: Modifier
         }
     }
 
-    Row(modifier.fillMaxSize().background(Night)) {
+    Row(modifier.fillMaxSize().background(Page)) {
         SideList(page, playback, go)
         Box(Modifier.weight(1f).fillMaxHeight()) {
             val list = opened
@@ -204,7 +236,7 @@ private fun SideList(page: TvPage, playback: PlaybackState, go: (TvPage) -> Unit
         Modifier.width(232.dp).fillMaxHeight().background(Raised.copy(alpha = .55f)).padding(horizontal = 16.dp, vertical = 28.dp),
         verticalArrangement = Arrangement.spacedBy(6.dp),
     ) {
-        Text("Noctorium", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Color.White, modifier = Modifier.padding(start = 12.dp, bottom = 20.dp))
+        Text("Noctorium", fontSize = 24.sp, fontWeight = FontWeight.Bold, color = Ink, modifier = Modifier.padding(start = 12.dp, bottom = 20.dp))
         val pages = TvPage.entries.filter { it != TvPage.NOW_PLAYING || playback.track != null }
         pages.forEach { entry ->
             Surface(
@@ -213,9 +245,9 @@ private fun SideList(page: TvPage, playback: PlaybackState, go: (TvPage) -> Unit
                 shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
                 colors = ClickableSurfaceDefaults.colors(
                     containerColor = if (entry == page) Accent.copy(alpha = .22f) else Color.Transparent,
-                    contentColor = if (entry == page) Color.White else Quiet,
-                    focusedContainerColor = Color.White,
-                    focusedContentColor = Color.Black,
+                    contentColor = if (entry == page) Ink else Quiet,
+                    focusedContainerColor = Ink,
+                    focusedContentColor = Page,
                 ),
                 scale = ClickableSurfaceDefaults.scale(focusedScale = 1.04f),
             ) {
@@ -232,7 +264,7 @@ private fun SideList(page: TvPage, playback: PlaybackState, go: (TvPage) -> Unit
                 Cover(track.artworkUrl, Modifier.size(44.dp))
                 Spacer(Modifier.width(10.dp))
                 Column {
-                    Text(track.title, fontSize = 13.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(track.title, fontSize = 13.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(statusLine(playback), fontSize = 12.sp, color = Quiet, maxLines = 1)
                 }
             }
@@ -261,7 +293,7 @@ private fun Cover(url: String?, modifier: Modifier) {
 @Composable
 private fun PageTitle(text: String, subtitle: String? = null) {
     Column(Modifier.padding(bottom = 18.dp)) {
-        Text(text, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Color.White)
+        Text(text, fontSize = 34.sp, fontWeight = FontWeight.Bold, color = Ink)
         subtitle?.let { Text(it, fontSize = 16.sp, color = Quiet) }
     }
 }
@@ -277,12 +309,12 @@ private fun TileCard(tile: TvTile, onClick: () -> Unit, size: Int = 176, modifie
             modifier = modifier.size(size.dp).testTag("tile:${tile.key}"),
             shape = CardDefaults.shape(RoundedCornerShape(14.dp)),
             scale = CardDefaults.scale(focusedScale = 1.08f),
-            border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Color.White), shape = RoundedCornerShape(14.dp))),
+            border = CardDefaults.border(focusedBorder = Border(BorderStroke(3.dp, Ink), shape = RoundedCornerShape(14.dp))),
         ) {
             Cover(tile.artworkUrl, Modifier.fillMaxSize())
         }
         Spacer(Modifier.height(10.dp))
-        Text(tile.title, fontSize = 15.sp, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(tile.title, fontSize = 15.sp, color = Ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         tile.subtitle?.let { Text(it, fontSize = 13.sp, color = Quiet, maxLines = 1, overflow = TextOverflow.Ellipsis) }
     }
 }
@@ -290,7 +322,7 @@ private fun TileCard(tile: TvTile, onClick: () -> Unit, size: Int = 176, modifie
 @Composable
 private fun TileRow(row: TvRow, onTile: (TvTile) -> Unit) {
     Column(Modifier.padding(bottom = 26.dp)) {
-        Text(row.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text(row.title, fontSize = 22.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         row.subtitle?.let { Text(it, fontSize = 14.sp, color = Quiet) }
         Spacer(Modifier.height(12.dp))
         LazyRow(horizontalArrangement = Arrangement.spacedBy(20.dp), contentPadding = PaddingValues(vertical = 8.dp, horizontal = 4.dp)) {
@@ -316,9 +348,9 @@ private fun SongLine(number: String, track: Track, note: String?, highlighted: B
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
         colors = ClickableSurfaceDefaults.colors(
             containerColor = if (highlighted) Accent.copy(alpha = .18f) else Color.Transparent,
-            contentColor = Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
+            contentColor = Ink,
+            focusedContainerColor = Ink,
+            focusedContentColor = Page,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.02f),
     ) {
@@ -377,7 +409,7 @@ private fun SongListPage(list: OpenedList, onTile: (TvTile) -> Unit, play: (Trac
                         onClick = { play(null, loaded) },
                         modifier = Modifier.padding(bottom = 14.dp).focusRequester(first).testTag("play-all"),
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = Accent, contentColor = Color.Black, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = Accent, contentColor = OnAccent, focusedContainerColor = Ink, focusedContentColor = Page),
                     ) {
                         Row(Modifier.padding(horizontal = 22.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null)
@@ -449,7 +481,7 @@ private fun SearchPage(music: TvMusic, search: TvSearchState, played: () -> Unit
             value = search.query,
             onValueChange = { search.query = it },
             singleLine = true,
-            textStyle = MaterialTheme.typography.titleLarge.copy(color = Color.White),
+            textStyle = MaterialTheme.typography.titleLarge.copy(color = Ink),
             cursorBrush = SolidColor(Accent),
             keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
             keyboardActions = KeyboardActions(onSearch = { run() }),
@@ -505,7 +537,7 @@ private fun QueuePage(music: TvMusic, played: () -> Unit) {
             if (line.suggestion && !headed) {
                 headed = true
                 item(key = "autoplay") {
-                    Text("Autoplay" + (queue.suggestionsFrom?.let { " · from $it" } ?: ""), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+                    Text("Autoplay" + (queue.suggestionsFrom?.let { " · from $it" } ?: ""), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
                 }
             }
             item(key = "${line.suggestion}:${line.index}:${line.track.queueKey}") {
@@ -555,7 +587,7 @@ private fun NowPlayingPage(music: TvMusic, go: (TvPage) -> Unit, openArtist: (Tr
     Box(Modifier.fillMaxSize()) {
         if (track?.artworkUrl != null) {
             AsyncImage(model = track.artworkUrl, contentDescription = null, contentScale = ContentScale.Crop, alpha = .16f, modifier = Modifier.fillMaxSize())
-            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Night.copy(alpha = .4f), Night))))
+            Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Page.copy(alpha = .4f), Page))))
         }
         if (track == null) {
             Column(Modifier.padding(40.dp)) {
@@ -568,13 +600,13 @@ private fun NowPlayingPage(music: TvMusic, go: (TvPage) -> Unit, openArtist: (Tr
             Cover(track.artworkUrl, Modifier.size(260.dp))
             Spacer(Modifier.width(36.dp))
             Column(Modifier.weight(1f)) {
-                Text(track.title, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, color = Color.White, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(track.title, fontSize = 34.sp, lineHeight = 40.sp, fontWeight = FontWeight.Bold, color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 // The artist's name opens their page on the song's service, as their songs.
                 Surface(
                     onClick = { openArtist(track) },
                     modifier = Modifier.testTag("artist"),
                     shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(10.dp)),
-                    colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Quiet, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+                    colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Quiet, focusedContainerColor = Ink, focusedContentColor = Page),
                 ) {
                     Text(track.artistLine, fontSize = 22.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp))
                 }
@@ -606,7 +638,7 @@ private fun NowPlayingPage(music: TvMusic, go: (TvPage) -> Unit, openArtist: (Tr
                     Surface(
                         onClick = { go(TvPage.QUEUE) },
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
-                        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Quiet, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+                        colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Quiet, focusedContainerColor = Ink, focusedContentColor = Page),
                     ) {
                         Text("Up next: ${next.track.title} · ${next.track.artistLine}", fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                     }
@@ -621,7 +653,7 @@ private fun NowPlayingPage(music: TvMusic, go: (TvPage) -> Unit, openArtist: (Tr
 private fun Progress(playback: PlaybackState) {
     val duration = playback.durationMs.takeIf { it > 0 } ?: playback.track?.durationMs ?: 0
     val fraction = if (duration > 0) (playback.positionMs.toFloat() / duration).coerceIn(0f, 1f) else 0f
-    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Color.White.copy(alpha = .18f))) {
+    Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Ink.copy(alpha = .18f))) {
         Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Accent))
     }
     Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
@@ -638,10 +670,10 @@ private fun RoundButton(icon: ImageVector, label: String, big: Boolean = false, 
         modifier = modifier.size(if (big) 66.dp else 50.dp).testTag("button:$label"),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
         colors = ClickableSurfaceDefaults.colors(
-            containerColor = if (big) Accent else Color.White.copy(alpha = .1f),
-            contentColor = if (big) Color.Black else if (lit) Accent else Color.White,
-            focusedContainerColor = Color.White,
-            focusedContentColor = Color.Black,
+            containerColor = if (big) Accent else Ink.copy(alpha = .1f),
+            contentColor = if (big) OnAccent else if (lit) Accent else Ink,
+            focusedContainerColor = Ink,
+            focusedContentColor = Page,
         ),
         scale = ClickableSurfaceDefaults.scale(focusedScale = 1.12f),
     ) {
@@ -667,7 +699,7 @@ private fun TogetherPage(music: TvMusic) {
                     value = code,
                     onValueChange = { code = it.take(12) },
                     singleLine = true,
-                    textStyle = MaterialTheme.typography.titleLarge.copy(color = Color.White),
+                    textStyle = MaterialTheme.typography.titleLarge.copy(color = Ink),
                     cursorBrush = SolidColor(Accent),
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Go),
                     keyboardActions = KeyboardActions(onGo = { music.joinRoom(code) }),
@@ -685,7 +717,7 @@ private fun TogetherPage(music: TvMusic) {
             item { Text(view.code, fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Accent) }
             item { Note("Join at listen.noctorium.xyz or in any Noctorium, with this code.") }
             items(view.members, key = { it.id }) { member ->
-                Text(if (member.host) "${member.name} (host)" else member.name, fontSize = 20.sp, color = Color.White)
+                Text(if (member.host) "${member.name} (host)" else member.name, fontSize = 20.sp, color = Ink)
             }
             if (together.isHost) item {
                 PillButton(if (view.room.everyone) "Keep the controls to yourself" else "Give everyone the controls", "together:everyone") { music.setRoomForEveryone(!view.room.everyone) }
@@ -701,7 +733,7 @@ private fun PillButton(text: String, tag: String, onClick: () -> Unit) {
         onClick = onClick,
         modifier = Modifier.testTag(tag),
         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-        colors = ClickableSurfaceDefaults.colors(containerColor = Accent, contentColor = Color.Black, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+        colors = ClickableSurfaceDefaults.colors(containerColor = Accent, contentColor = OnAccent, focusedContainerColor = Ink, focusedContentColor = Page),
     ) {
         Text(text, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
     }
@@ -720,12 +752,12 @@ private fun SettingsPage(openPhoneScreens: () -> Unit) {
             onClick = openPhoneScreens,
             modifier = Modifier.testTag("open-phone-screens"),
             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
-            colors = ClickableSurfaceDefaults.colors(containerColor = Accent, contentColor = Color.Black, focusedContainerColor = Color.White, focusedContentColor = Color.Black),
+            colors = ClickableSurfaceDefaults.colors(containerColor = Accent, contentColor = OnAccent, focusedContainerColor = Ink, focusedContentColor = Page),
         ) {
             Text("Open sign-in and settings", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
         }
         Spacer(Modifier.height(36.dp))
-        Text("From your phone", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Color.White)
+        Text("From your phone", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         Text(
             "Noctorium on a phone or computer on the same network finds this TV under Connect, and can play on it and drive it from there.",
             fontSize = 16.sp, color = Quiet, modifier = Modifier.width(720.dp).padding(top = 6.dp),

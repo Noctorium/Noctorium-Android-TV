@@ -10,7 +10,11 @@ import app.noctorium.domain.Track
 import app.noctorium.playback.PlaybackState
 import app.noctorium.playback.QueueState
 import app.noctorium.playlists.LocalPlaylist
+import app.noctorium.settings.NoctoriumPreferences
 import app.noctorium.together.TogetherState
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -26,6 +30,9 @@ interface TvMusic {
     val library: StateFlow<LibraryState>
     val playback: StateFlow<PlaybackState>
     val queue: StateFlow<QueueState>
+
+    /** How Noctorium looks, for the TV to wear: its theme and accent. */
+    val look: Flow<NoctoriumPreferences> get() = flowOf(NoctoriumPreferences())
 
     fun refreshHome()
     suspend fun search(text: String): List<Track>
@@ -86,6 +93,7 @@ class AppStateTvMusic(private val state: AppState) : TvMusic {
     override val library get() = state.library
     override val playback get() = state.playback
     override val queue get() = state.shownQueue
+    override val look get() = state.settings.map { it.preferences }
 
     override fun refreshHome() = state.refreshHome()
     override suspend fun search(text: String) = state.searchQuietly(text)

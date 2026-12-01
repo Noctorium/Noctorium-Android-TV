@@ -6,11 +6,23 @@ import app.noctorium.domain.HomeSection
 import app.noctorium.domain.Playlist
 import app.noctorium.domain.ProviderType
 import app.noctorium.playback.QueueState
+import androidx.compose.ui.graphics.Color
 import app.noctorium.playlists.LocalPlaylist
+import app.noctorium.settings.AccentPreset
+import app.noctorium.settings.NoctoriumPreferences
+import app.noctorium.settings.ThemePreset
 import kotlin.test.Test
 import kotlin.test.assertEquals
 
 class TvRowsTest {
+    @Test
+    fun `the tv wears the theme chosen, and its own colours until one is`() {
+        assertEquals(TvColours.OWN, TvColours.of(NoctoriumPreferences()))
+        val paper = TvColours.of(NoctoriumPreferences(theme = ThemePreset.NOCTORIUM_PAPER, accent = AccentPreset.MINT))
+        assertEquals(Color(0xFFF7F3EA), paper.page)
+        assertEquals(Color(AccentPreset.MINT.argb!!), paper.accent)
+    }
+
     @Test
     fun `home is pinned, then what was played last, then the services' rows of songs and of playlists`() {
         val ui = AppUiState(
