@@ -20,6 +20,8 @@ import app.noctorium.domain.ProviderType
 import app.noctorium.playback.PlaybackState
 import app.noctorium.playback.PlaybackStatus
 import app.noctorium.playback.QueueState
+import app.noctorium.settings.NoctoriumPreferences
+import app.noctorium.settings.SetupStep
 import org.junit.Rule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -151,5 +153,20 @@ class TvScreensTest {
         compose.onNodeWithTag("search-field").performTextInput("https://soundcloud.com/flume/never-be-like-you")
         compose.onNodeWithTag("search-field").performImeAction()
         assertEquals(listOf("link https://soundcloud.com/flume/never-be-like-you"), music.did - "refresh home")
+    }
+
+    @Test
+    fun `a first start goes the quick way, a look then moods then a first mix`() {
+        music.preferences.value = NoctoriumPreferences(setupDone = false)
+        show()
+        compose.onNodeWithText("Pick a look").assertIsDisplayed()
+        compose.onNodeWithTag("setup-theme:${SetupStep.themes[1].name}").press()
+        compose.onNodeWithTag("setup-next").press()
+        compose.onNodeWithTag("setup-mood:CHILL").press()
+        compose.onNodeWithTag("setup-next").press()
+        compose.onNodeWithText("Play my first mix").assertIsDisplayed()
+        compose.onNodeWithTag("setup-next").press()
+        assertEquals(listOf("theme ${SetupStep.themes[1].name}", "mood CHILL", "first mix"), music.did - "refresh home")
+        compose.onNodeWithTag("page:HOME").assertIsDisplayed()
     }
 }

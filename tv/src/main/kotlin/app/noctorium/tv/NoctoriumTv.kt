@@ -47,6 +47,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -88,7 +89,9 @@ import app.noctorium.playback.PlaybackState
 import app.noctorium.playback.PlaybackStatus
 import app.noctorium.playback.RepeatMode
 import app.noctorium.settings.AccentPreset
+import app.noctorium.radio.Mood
 import app.noctorium.settings.NoctoriumPreferences
+import app.noctorium.settings.SetupStep
 import app.noctorium.settings.ThemePreset
 import app.noctorium.settings.onAccent
 import app.noctorium.settings.resolvedAccent
@@ -166,7 +169,65 @@ private fun TvTheme(colours: TvColours, content: @Composable () -> Unit) = Compo
 @Composable
 fun NoctoriumTv(music: TvMusic, openPhoneScreens: () -> Unit, modifier: Modifier = Modifier) {
     val preferences by music.look.collectAsState(NoctoriumPreferences())
-    TvTheme(TvColours.of(preferences)) { TvScreens(music, openPhoneScreens, modifier) }
+    TvTheme(TvColours.of(preferences)) {
+        if (preferences.setupDone) TvScreens(music, openPhoneScreens, modifier) else TvSetup(music, preferences, modifier)
+    }
+}
+
+/** The first-time setup on a TV: the quick way only (look, moods, done), each step's choices moved through with the remote. */
+@Composable
+private fun TvSetup(music: TvMusic, preferences: NoctoriumPreferences, modifier: Modifier) {
+    val steps = listOf(SetupStep.LOOK, SetupStep.TASTE, SetupStep.DONE)
+    var at by rememberSaveable { mutableIntStateOf(0) }
+    val step = steps[at]
+    val first = remember(step) { FocusRequester() }
+    LaunchedEffect(step) { withFrameNanos { }; runCatching { first.requestFocus() } }
+    BackHandler(enabled = at > 0) { at-- }
+    Column(modifier.fillMaxSize().background(Page).padding(horizontal = 96.dp, vertical = 56.dp)) {
+        Text("Step ${at + 1} of ${steps.size}".uppercase(), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Accent)
+        Spacer(Modifier.height(8.dp))
+        Text(step.title, fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Ink)
+        Text(step.about, fontSize = 19.sp, color = Quiet, modifier = Modifier.width(820.dp).padding(top = 8.dp, bottom = 28.dp))
+        val choice: @Composable (String, Boolean, String, Modifier, () -> Unit) -> Unit = { text, on, tag, extra, onClick ->
+            Surface(
+                onClick = onClick,
+                modifier = extra.testTag(tag),
+                shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
+                colors = ClickableSurfaceDefaults.colors(
+                    containerColor = if (on) Accent else Raised,
+                    contentColor = if (on) OnAccent else Ink,
+                    focusedContainerColor = Ink,
+                    focusedContentColor = Page,
+                ),
+                scale = ClickableSurfaceDefaults.scale(focusedScale = 1.06f),
+            ) { Text(text, fontSize = 18.sp, modifier = Modifier.padding(horizontal = 22.dp, vertical = 12.dp)) }
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(14.dp), contentPadding = PaddingValues(vertical = 8.dp)) {
+            when (step) {
+                SetupStep.LOOK -> items(SetupStep.themes) { theme ->
+                    choice(theme.displayName, preferences.theme == theme, "setup-theme:${theme.name}", if (theme == SetupStep.themes.first()) Modifier.focusRequester(first) else Modifier) {
+                        music.setTheme(theme)
+                    }
+                }
+                SetupStep.TASTE -> items(Mood.entries) { mood ->
+                    choice(mood.label, mood in preferences.taste.moods, "setup-mood:${mood.name}", if (mood == Mood.entries.first()) Modifier.focusRequester(first) else Modifier) {
+                        music.toggleTasteMood(mood)
+                    }
+                }
+                else -> {}
+            }
+        }
+        Spacer(Modifier.height(36.dp))
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (step == SetupStep.DONE) {
+                val label = if (preferences.taste.isEmpty) "Start listening" else "Play my first mix"
+                choice(label, true, "setup-next", Modifier.focusRequester(first)) { music.startFirstMix() }
+            } else {
+                choice("Next", true, "setup-next", Modifier) { at++ }
+                choice("Skip setup", false, "setup-skip", Modifier) { music.finishSetup() }
+            }
+        }
+    }
 }
 
 @Composable

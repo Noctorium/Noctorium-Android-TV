@@ -10,7 +10,9 @@ import app.noctorium.domain.Track
 import app.noctorium.playback.PlaybackState
 import app.noctorium.playback.QueueState
 import app.noctorium.playlists.LocalPlaylist
+import app.noctorium.radio.Mood
 import app.noctorium.settings.NoctoriumPreferences
+import app.noctorium.settings.ThemePreset
 import app.noctorium.together.TogetherState
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flowOf
@@ -83,6 +85,12 @@ interface TvMusic {
     fun joinRoom(code: String) {}
     fun leaveRoom() {}
     fun setRoomForEveryone(everyone: Boolean) {}
+
+    /** The first-time setup's short way, on a TV: a look, moods, and a first mix. See [app.noctorium.settings.SetupStep.QUICK]. */
+    fun setTheme(theme: ThemePreset) {}
+    fun toggleTasteMood(mood: Mood) {}
+    fun startFirstMix() {}
+    fun finishSetup() {}
 }
 
 private val NO_ROOM: StateFlow<TogetherState> = MutableStateFlow(TogetherState())
@@ -132,4 +140,9 @@ class AppStateTvMusic(private val state: AppState) : TvMusic {
     override fun joinRoom(code: String) = state.joinRoom(code)
     override fun leaveRoom() = state.leaveRoom()
     override fun setRoomForEveryone(everyone: Boolean) = state.setRoomForEveryone(everyone)
+
+    override fun setTheme(theme: ThemePreset) = state.setTheme(theme)
+    override fun toggleTasteMood(mood: Mood) = state.toggleTasteMood(mood)
+    override fun startFirstMix() = state.startFirstMix()
+    override fun finishSetup() = state.finishSetup()
 }

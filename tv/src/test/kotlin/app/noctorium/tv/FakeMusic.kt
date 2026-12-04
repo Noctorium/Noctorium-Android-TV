@@ -9,6 +9,9 @@ import app.noctorium.domain.Track
 import app.noctorium.playback.PlaybackState
 import app.noctorium.playback.QueueState
 import app.noctorium.playlists.LocalPlaylist
+import app.noctorium.radio.Mood
+import app.noctorium.settings.NoctoriumPreferences
+import app.noctorium.settings.ThemePreset
 import kotlinx.coroutines.flow.MutableStateFlow
 
 fun song(id: String, provider: ProviderType = ProviderType.YOUTUBE_MUSIC) =
@@ -49,4 +52,11 @@ class FakeMusic : TvMusic {
     override fun seekTo(positionMs: Long) { did += "seek $positionMs" }
     override fun toggleShuffle() { did += "shuffle" }
     override fun cycleRepeat() { did += "repeat" }
+
+    val preferences = MutableStateFlow(NoctoriumPreferences())
+    override val look get() = preferences
+    override fun setTheme(theme: ThemePreset) { did += "theme ${theme.name}"; preferences.value = preferences.value.copy(theme = theme) }
+    override fun toggleTasteMood(mood: Mood) { did += "mood ${mood.name}"; preferences.value = preferences.value.copy(taste = preferences.value.taste.toggleMood(mood)) }
+    override fun startFirstMix() { did += "first mix"; preferences.value = preferences.value.copy(setupDone = true) }
+    override fun finishSetup() { did += "setup done"; preferences.value = preferences.value.copy(setupDone = true) }
 }
