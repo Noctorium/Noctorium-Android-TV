@@ -91,6 +91,8 @@ import app.noctorium.playback.RepeatMode
 import app.noctorium.settings.AccentPreset
 import app.noctorium.radio.Mood
 import app.noctorium.settings.NoctoriumPreferences
+import app.noctorium.settings.FontChoice
+import app.noctorium.settings.nowPlayingBackdrop
 import app.noctorium.settings.SetupStep
 import app.noctorium.settings.ThemePreset
 import app.noctorium.settings.onAccent
@@ -146,7 +148,8 @@ private val Quiet: Color @Composable get() = LocalColours.current.quiet
 private val Ink: Color @Composable get() = LocalColours.current.ink
 
 @Composable
-private fun TvTheme(colours: TvColours, content: @Composable () -> Unit) = CompositionLocalProvider(LocalColours provides colours) { MaterialTheme(
+private fun TvTheme(colours: TvColours, font: FontChoice = FontChoice.DEFAULT, content: @Composable () -> Unit) = CompositionLocalProvider(LocalColours provides colours) { MaterialTheme(
+    typography = remember(font) { tvTypography(font) },
     colorScheme = darkColorScheme(
         primary = Accent,
         onPrimary = OnAccent,
@@ -169,7 +172,7 @@ private fun TvTheme(colours: TvColours, content: @Composable () -> Unit) = Compo
 @Composable
 fun NoctoriumTv(music: TvMusic, openPhoneScreens: () -> Unit, modifier: Modifier = Modifier) {
     val preferences by music.look.collectAsState(NoctoriumPreferences())
-    TvTheme(TvColours.of(preferences)) {
+    TvTheme(TvColours.of(preferences), preferences.font) {
         if (preferences.setupDone) TvScreens(music, openPhoneScreens, modifier) else TvSetup(music, preferences, modifier)
     }
 }
@@ -645,8 +648,11 @@ private fun NowPlayingPage(music: TvMusic, go: (TvPage) -> Unit, openArtist: (Tr
     val queue by music.queue.collectAsState()
     val track = playback.track
     val playButton = remember { FocusRequester() }
+    val backdrop = music.look.collectAsState(NoctoriumPreferences()).value.nowPlayingBackdrop
     Box(Modifier.fillMaxSize()) {
-        if (track?.artworkUrl != null) {
+        if (track?.artworkUrl != null && backdrop.onTv) {
+            TvMovingBackdrop(track.artworkUrl!!, backdrop, Page, Accent)
+        } else if (track?.artworkUrl != null) {
             AsyncImage(model = track.artworkUrl, contentDescription = null, contentScale = ContentScale.Crop, alpha = .16f, modifier = Modifier.fillMaxSize())
             Box(Modifier.fillMaxSize().background(Brush.horizontalGradient(listOf(Page.copy(alpha = .4f), Page))))
         }
