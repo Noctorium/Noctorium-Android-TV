@@ -3,6 +3,7 @@ package app.noctorium.tv
 import app.noctorium.core.AppState
 import app.noctorium.core.AppUiState
 import app.noctorium.core.LibraryState
+import app.noctorium.core.NoctoriumAccountState
 import app.noctorium.domain.HomeSection
 import app.noctorium.domain.PlaybackOrigin
 import app.noctorium.domain.Playlist
@@ -81,6 +82,9 @@ interface TvMusic {
 
     /** The room this TV is in, with other people: see Listen together. */
     val together: StateFlow<TogetherState> get() = NO_ROOM
+
+    /** The Noctorium account, which rooms are for. */
+    val account: StateFlow<NoctoriumAccountState>
     fun startRoom() {}
     fun joinRoom(code: String) {}
     fun leaveRoom() {}
@@ -136,6 +140,7 @@ class AppStateTvMusic(private val state: AppState) : TvMusic {
     override fun cycleRepeat() = state.cycleRepeat()
 
     override val together get() = state.together
+    override val account get() = state.account
     override fun startRoom() = state.startRoom()
     override fun joinRoom(code: String) = state.joinRoom(code)
     override fun leaveRoom() = state.leaveRoom()

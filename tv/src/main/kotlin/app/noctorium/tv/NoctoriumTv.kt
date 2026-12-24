@@ -754,12 +754,15 @@ private fun RoundButton(icon: ImageVector, label: String, big: Boolean = false, 
 @Composable
 private fun TogetherPage(music: TvMusic) {
     val together by music.together.collectAsState()
+    val account by music.account.collectAsState()
     var code by remember { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
         item { PageTitle("Listen together", together.says) }
         together.message?.let { item { Text(it, fontSize = 18.sp, color = Accent) } }
         val view = together.view
-        if (view == null) {
+        if (view == null && !account.signedIn) {
+            item { Note("Rooms are for people with a Noctorium account. Sign in under Settings.") }
+        } else if (view == null) {
             item { PillButton("Start a room", "together:start") { if (!together.busy) music.startRoom() } }
             item {
                 BasicTextField(

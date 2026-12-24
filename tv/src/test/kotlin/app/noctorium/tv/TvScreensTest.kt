@@ -12,8 +12,10 @@ import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performImeAction
 import androidx.compose.ui.test.assertIsDisplayed
+import app.noctorium.account.NoctoriumUser
 import app.noctorium.core.AppUiState
 import app.noctorium.core.LibraryState
+import app.noctorium.core.NoctoriumAccountState
 import app.noctorium.domain.HomeSection
 import app.noctorium.domain.Playlist
 import app.noctorium.domain.ProviderType
@@ -93,6 +95,17 @@ class TvScreensTest {
         compose.onNodeWithTag("page:QUEUE").press()
         compose.onNodeWithTag("queue:true:0").press()
         assertEquals(listOf("jump 1", "suggestion 0"), music.did - "refresh home")
+    }
+
+    @Test
+    fun `rooms are for a Noctorium account, and signed out there is nothing to press`() {
+        show()
+        compose.onNodeWithTag("page:TOGETHER").press()
+        compose.onNodeWithText("Rooms are for people with a Noctorium account. Sign in under Settings.").assertIsDisplayed()
+        compose.onNodeWithTag("together:start").assertDoesNotExist()
+        music.account.value = NoctoriumAccountState(user = NoctoriumUser(id = 7, email = "robin@example.test", displayName = "Robin Vale"))
+        compose.onNodeWithTag("together:start").press()
+        assertEquals(listOf("room"), music.did - "refresh home")
     }
 
     @Test

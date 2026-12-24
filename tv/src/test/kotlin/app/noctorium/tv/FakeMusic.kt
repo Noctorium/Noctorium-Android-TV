@@ -2,6 +2,7 @@ package app.noctorium.tv
 
 import app.noctorium.core.AppUiState
 import app.noctorium.core.LibraryState
+import app.noctorium.core.NoctoriumAccountState
 import app.noctorium.domain.Artist
 import app.noctorium.domain.Playlist
 import app.noctorium.domain.ProviderType
@@ -23,6 +24,8 @@ class FakeMusic : TvMusic {
     override val library = MutableStateFlow(LibraryState())
     override val playback = MutableStateFlow(PlaybackState())
     override val queue = MutableStateFlow(QueueState())
+    override val account = MutableStateFlow(NoctoriumAccountState())
+    override fun startRoom() { did += "room" }
     val did = mutableListOf<String>()
     var found: List<Track> = listOf(song("x1"), song("x2"))
     var playlistSongs: List<Track> = listOf(song("p1"), song("p2"), song("p3"))
