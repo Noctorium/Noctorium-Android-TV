@@ -40,11 +40,11 @@ import kotlin.math.sin
 private val families = ConcurrentHashMap<FontChoice, FontFamily>()
 
 /** The family [this] means: the platform's three, or one of core's built-in files copied once into the cache. */
-internal fun FontChoice.tvFamily(): FontFamily = when (this) {
+internal fun FontChoice.tvFamily(): FontFamily = when (val font = drawn) {
     FontChoice.DEFAULT -> FontFamily.Default
     FontChoice.SERIF -> FontFamily.Serif
     FontChoice.MONO -> FontFamily.Monospace
-    else -> families.getOrPut(this) {
+    else -> families.getOrPut(font) {
         runCatching {
             val dir = File(System.getProperty("java.io.tmpdir") ?: error("no cache"), "noctorium-fonts").apply { mkdirs() }
             fun file(path: String): File = File(dir, path.substringAfterLast('/')).also { out ->
@@ -53,7 +53,7 @@ internal fun FontChoice.tvFamily(): FontFamily = when (this) {
                 FontChoice::class.java.classLoader!!.getResourceAsStream(path)!!.use { input -> part.outputStream().use(input::copyTo) }
                 part.renameTo(out)
             }
-            FontFamily(listOfNotNull(Font(file(regularFile!!), FontWeight.Normal), boldFile?.let { Font(file(it), FontWeight.Bold) }))
+            FontFamily(listOfNotNull(Font(file(font.regularFile!!), FontWeight.Normal), font.boldFile?.let { Font(file(it), FontWeight.Bold) }))
         }.getOrDefault(FontFamily.Default)
     }
 }

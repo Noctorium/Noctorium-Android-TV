@@ -1,5 +1,6 @@
 package app.noctorium.tv
 
+import app.noctorium.language.t
 import app.noctorium.core.AppUiState
 import app.noctorium.core.LibraryState
 import app.noctorium.domain.Playlist
@@ -28,7 +29,7 @@ sealed interface TvTile {
     data class ServicePlaylist(val playlist: Playlist) : TvTile {
         override val key get() = "playlist:${playlist.provider.name}:${playlist.id}"
         override val title get() = playlist.title
-        override val subtitle get() = if (playlist.isArtistPage()) "Artist · ${playlist.provider.displayName}"
+        override val subtitle get() = if (playlist.isArtistPage()) t("Artist · {0}", playlist.provider.displayName)
             else (playlist.trackCount ?: playlist.tracks.size.takeIf { it > 0 })?.let(::songs) ?: playlist.ownerName
         override val artworkUrl get() = playlist.artworkUrl ?: playlist.tracks.firstOrNull()?.artworkUrl
     }
@@ -45,7 +46,7 @@ sealed interface TvTile {
 /** A row of cards, under its title. */
 data class TvRow(val title: String, val subtitle: String?, val tiles: List<TvTile>)
 
-internal fun songs(count: Int) = if (count == 1) "1 song" else "$count songs"
+internal fun songs(count: Int) = if (count == 1) t("1 song") else t("{0} songs", count)
 
 private fun songRow(title: String, subtitle: String?, tracks: List<Track>) =
     TvRow(title, subtitle, tracks.distinctBy { it.queueKey }.map { TvTile.Song(it, tracks) })
@@ -55,8 +56,8 @@ private fun songRow(title: String, subtitle: String?, tracks: List<Track>) =
  * playlists and albums that open.
  */
 fun homeRows(ui: AppUiState): List<TvRow> = buildList {
-    if (ui.pinnedTracks.isNotEmpty()) add(songRow("Pinned", null, ui.pinnedTracks))
-    if (ui.recentTracks.isNotEmpty()) add(songRow("Jump back in", "What you played last", ui.recentTracks))
+    if (ui.pinnedTracks.isNotEmpty()) add(songRow(t("Pinned"), null, ui.pinnedTracks))
+    if (ui.recentTracks.isNotEmpty()) add(songRow(t("Jump back in"), t("What you played last"), ui.recentTracks))
     ui.homeSections.forEach { section ->
         when {
             section.tracks.isNotEmpty() -> add(songRow(section.title, section.subtitle, section.tracks))
@@ -67,13 +68,13 @@ fun homeRows(ui: AppUiState): List<TvRow> = buildList {
 
 /** Your library: what was played last, your Noctorium playlists, and your playlists on the services. */
 fun libraryRows(ui: AppUiState, library: LibraryState): List<TvRow> = buildList {
-    if (ui.recentTracks.isNotEmpty()) add(songRow("Recently played", null, ui.recentTracks))
-    if (library.localPlaylists.isNotEmpty()) add(TvRow("Your playlists", "Kept in Noctorium", library.localPlaylists.map { TvTile.LocalList(it) }))
+    if (ui.recentTracks.isNotEmpty()) add(songRow(t("Recently played"), null, ui.recentTracks))
+    if (library.localPlaylists.isNotEmpty()) add(TvRow(t("Your playlists"), t("Kept in Noctorium"), library.localPlaylists.map { TvTile.LocalList(it) }))
     // Each service's liked songs first, in a row of their own: what is opened most, found first.
     val liked = library.playlists.filter { it.isLikedCollection() }
-    if (liked.isNotEmpty()) add(TvRow("Liked songs", null, liked.map { TvTile.ServicePlaylist(it) }))
+    if (liked.isNotEmpty()) add(TvRow(t("Liked songs"), null, liked.map { TvTile.ServicePlaylist(it) }))
     val rest = library.playlists.filterNot { it.isLikedCollection() }
-    if (rest.isNotEmpty()) add(TvRow("On your services", null, rest.map { TvTile.ServicePlaylist(it) }))
+    if (rest.isNotEmpty()) add(TvRow(t("On your services"), null, rest.map { TvTile.ServicePlaylist(it) }))
 }
 
 /** A line of the queue as the TV lists it. */

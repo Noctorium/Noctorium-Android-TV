@@ -1,5 +1,6 @@
 package app.noctorium.tv
 
+import app.noctorium.language.t
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
@@ -103,7 +104,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.launch
 
 /** The pages a TV moves between, in the order the side of the screen lists them. */
-enum class TvPage(val label: String, val icon: ImageVector) {
+enum class TvPage(label: String, val icon: ImageVector) {
     NOW_PLAYING("Now playing", Icons.Filled.MusicNote),
     HOME("Home", Icons.Filled.Home),
     SEARCH("Search", Icons.Filled.Search),
@@ -112,6 +113,10 @@ enum class TvPage(val label: String, val icon: ImageVector) {
     RADIO("Radio", Icons.Filled.Radio),
     TOGETHER("Listen together", Icons.Filled.Groups),
     SETTINGS("Settings", Icons.Filled.Settings),
+    ;
+
+    private val labelInEnglish = label
+    val label: String get() = t(labelInEnglish)
 }
 
 /** A list of songs opened from a card -- a playlist -- with what playing one of them does. */
@@ -187,7 +192,7 @@ private fun TvSetup(music: TvMusic, preferences: NoctoriumPreferences, modifier:
     LaunchedEffect(step) { withFrameNanos { }; runCatching { first.requestFocus() } }
     BackHandler(enabled = at > 0) { at-- }
     Column(modifier.fillMaxSize().background(Page).padding(horizontal = 96.dp, vertical = 56.dp)) {
-        Text("Step ${at + 1} of ${steps.size}".uppercase(), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Accent)
+        Text(t("Step {0} of {1}", at + 1, steps.size).uppercase(), fontSize = 15.sp, fontWeight = FontWeight.Bold, color = Accent)
         Spacer(Modifier.height(8.dp))
         Text(step.title, fontSize = 40.sp, fontWeight = FontWeight.Bold, color = Ink)
         Text(step.about, fontSize = 19.sp, color = Quiet, modifier = Modifier.width(820.dp).padding(top = 8.dp, bottom = 28.dp))
@@ -223,11 +228,11 @@ private fun TvSetup(music: TvMusic, preferences: NoctoriumPreferences, modifier:
         Spacer(Modifier.height(36.dp))
         Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
             if (step == SetupStep.DONE) {
-                val label = if (preferences.taste.isEmpty) "Start listening" else "Play my first mix"
+                val label = if (preferences.taste.isEmpty) t("Start listening") else t("Play my first mix")
                 choice(label, true, "setup-next", Modifier.focusRequester(first)) { music.startFirstMix() }
             } else {
-                choice("Next", true, "setup-next", Modifier) { at++ }
-                choice("Skip setup", false, "setup-skip", Modifier) { music.finishSetup() }
+                choice(t("Next"), true, "setup-next", Modifier) { at++ }
+                choice(t("Skip setup"), false, "setup-skip", Modifier) { music.finishSetup() }
             }
         }
     }
@@ -337,11 +342,11 @@ private fun SideList(page: TvPage, playback: PlaybackState, go: (TvPage) -> Unit
 }
 
 internal fun statusLine(playback: PlaybackState): String = when (playback.status) {
-    PlaybackStatus.PLAYING -> "Playing"
-    PlaybackStatus.PAUSED -> "Paused"
-    PlaybackStatus.RESOLVING -> "Loading…"
-    PlaybackStatus.ERROR -> "Couldn't play"
-    PlaybackStatus.IDLE -> "Stopped"
+    PlaybackStatus.PLAYING -> t("Playing")
+    PlaybackStatus.PAUSED -> t("Paused")
+    PlaybackStatus.RESOLVING -> t("Loading…")
+    PlaybackStatus.ERROR -> t("Couldn't play")
+    PlaybackStatus.IDLE -> t("Stopped")
 }
 
 // --- Pieces ---
@@ -439,9 +444,9 @@ private fun HomePage(music: TvMusic, onTile: (TvTile) -> Unit) {
     LaunchedEffect(Unit) { if (ui.homeSections.isEmpty() && !ui.homeLoading) music.refreshHome() }
     val rows = homeRows(ui)
     RowsPage(
-        "Home",
+        t("Home"),
         rows,
-        if (ui.homeLoading) "Loading Home…" else "Nothing on Home yet. Sign in to a service under Settings, and Home fills with its music.",
+        if (ui.homeLoading) t("Loading Home…") else t("Nothing on Home yet. Sign in to a service under Settings, and Home fills with its music."),
         onTile,
     )
 }
@@ -450,7 +455,7 @@ private fun HomePage(music: TvMusic, onTile: (TvTile) -> Unit) {
 private fun LibraryPage(music: TvMusic, onTile: (TvTile) -> Unit) {
     val ui by music.ui.collectAsState()
     val library by music.library.collectAsState()
-    RowsPage("Library", libraryRows(ui, library), "Nothing here yet: songs you play, and your playlists, show here.", onTile)
+    RowsPage(t("Library"), libraryRows(ui, library), t("Nothing here yet: songs you play, and your playlists, show here."), onTile)
 }
 
 @Composable
@@ -465,8 +470,8 @@ private fun SongListPage(list: OpenedList, onTile: (TvTile) -> Unit, play: (Trac
         item { PageTitle(list.title, list.subtitle) }
         val loaded = songs
         when {
-            loaded == null -> item { Note("Loading…") }
-            loaded.isEmpty() -> item { Note("No songs in this playlist could be read.") }
+            loaded == null -> item { Note(t("Loading…")) }
+            loaded.isEmpty() -> item { Note(t("No songs in this playlist could be read.")) }
             else -> {
                 item {
                     Surface(
@@ -478,7 +483,7 @@ private fun SongListPage(list: OpenedList, onTile: (TvTile) -> Unit, play: (Trac
                         Row(Modifier.padding(horizontal = 22.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.PlayArrow, contentDescription = null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Play", fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
+                            Text(t("Play"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold)
                         }
                     }
                     LaunchedEffect(Unit) { runCatching { first.requestFocus() } }
@@ -540,7 +545,7 @@ private fun SearchPage(music: TvMusic, search: TvSearchState, played: () -> Unit
         }
     }
     Column(Modifier.fillMaxSize().padding(start = 40.dp, end = 40.dp, top = 32.dp)) {
-        PageTitle("Search")
+        PageTitle(t("Search"))
         BasicTextField(
             value = search.query,
             onValueChange = { search.query = it },
@@ -552,7 +557,7 @@ private fun SearchPage(music: TvMusic, search: TvSearchState, played: () -> Unit
             modifier = Modifier.fillMaxWidth().focusRequester(field).testTag("search-field"),
             decorationBox = { inner ->
                 Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Raised).padding(horizontal = 20.dp, vertical = 16.dp)) {
-                    if (search.query.isEmpty()) Text("Songs, artists…", color = Quiet, style = MaterialTheme.typography.titleLarge)
+                    if (search.query.isEmpty()) Text(t("Songs, artists…"), color = Quiet, style = MaterialTheme.typography.titleLarge)
                     inner()
                 }
             },
@@ -564,8 +569,8 @@ private fun SearchPage(music: TvMusic, search: TvSearchState, played: () -> Unit
             search.results.map { TvTile.Song(it, search.results) } +
             search.playlists.filter { it.playlistKey !in artistKeys }.take(12).map { TvTile.ServicePlaylist(it) }
         when {
-            search.loading -> Note("Searching…")
-            search.searched != null && tiles.isEmpty() -> Note("Nothing found for “${search.searched}”.")
+            search.loading -> Note(t("Searching…"))
+            search.searched != null && tiles.isEmpty() -> Note(t("Nothing found for “{0}”.", search.searched))
             else -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(176.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -594,21 +599,21 @@ private fun QueuePage(music: TvMusic, played: () -> Unit) {
     val queue by music.queue.collectAsState()
     val lines = queueLines(queue)
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        item { PageTitle("Queue") }
-        if (lines.isEmpty()) item { Note("Nothing queued. Pick a song from Home, Search or your Library.") }
+        item { PageTitle(t("Queue")) }
+        if (lines.isEmpty()) item { Note(t("Nothing queued. Pick a song from Home, Search or your Library.")) }
         var headed = false
         lines.forEachIndexed { n, line ->
             if (line.suggestion && !headed) {
                 headed = true
                 item(key = "autoplay") {
-                    Text("Autoplay" + (queue.suggestionsFrom?.let { " · from $it" } ?: ""), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
+                    Text(t("Autoplay{0}", (queue.suggestionsFrom?.let { t(" · from {0}", it) } ?: "")), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink, modifier = Modifier.padding(top = 18.dp, bottom = 8.dp))
                 }
             }
             item(key = "${line.suggestion}:${line.index}:${line.track.queueKey}") {
                 SongLine(
                     if (line.nowPlaying) "▶" else "${n + 1}",
                     line.track,
-                    if (line.nowPlaying) "Playing now" else null,
+                    if (line.nowPlaying) t("Playing now") else null,
                     line.nowPlaying,
                     {
                         if (line.suggestion) music.playSuggestion(line.index) else music.jumpToQueueItem(line.index)
@@ -625,11 +630,11 @@ private fun QueuePage(music: TvMusic, played: () -> Unit) {
 private fun RadioPage(music: TvMusic, play: (Track) -> Unit) {
     val stations by produceState<List<Track>?>(null) { value = runCatching { music.stations() }.getOrDefault(emptyList()) }
     Column(Modifier.fillMaxSize().padding(start = 40.dp, end = 40.dp, top = 32.dp)) {
-        PageTitle("Radio", "The most listened-to stations where you are")
+        PageTitle(t("Radio"), t("The most listened-to stations where you are"))
         val list = stations
         when {
-            list == null -> Note("Finding stations…")
-            list.isEmpty() -> Note("No stations could be found. Is the TV online?")
+            list == null -> Note(t("Finding stations…"))
+            list.isEmpty() -> Note(t("No stations could be found. Is the TV online?"))
             else -> LazyVerticalGrid(
                 columns = GridCells.Adaptive(176.dp),
                 horizontalArrangement = Arrangement.spacedBy(20.dp),
@@ -658,8 +663,8 @@ private fun NowPlayingPage(music: TvMusic, go: (TvPage) -> Unit, openArtist: (Tr
         }
         if (track == null) {
             Column(Modifier.padding(40.dp)) {
-                PageTitle("Now playing")
-                Note("Nothing is playing.")
+                PageTitle(t("Now playing"))
+                Note(t("Nothing is playing."))
             }
             return@Box
         }
@@ -681,22 +686,22 @@ private fun NowPlayingPage(music: TvMusic, go: (TvPage) -> Unit, openArtist: (Tr
                 Spacer(Modifier.height(30.dp))
                 Progress(playback)
                 if (playback.status == PlaybackStatus.ERROR) {
-                    Text(playback.errorMessage ?: "This song couldn't be played.", fontSize = 15.sp, color = Color(0xFFFF8A80), modifier = Modifier.padding(top = 10.dp))
+                    Text(playback.errorMessage ?: t("This song couldn't be played."), fontSize = 15.sp, color = Color(0xFFFF8A80), modifier = Modifier.padding(top = 10.dp))
                 }
                 Spacer(Modifier.height(28.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                    RoundButton(Icons.Filled.Shuffle, "Shuffle", lit = queue.shuffleEnabled) { music.toggleShuffle() }
-                    RoundButton(Icons.Filled.SkipPrevious, "Previous") { music.previous() }
+                    RoundButton(Icons.Filled.Shuffle, t("Shuffle"), lit = queue.shuffleEnabled) { music.toggleShuffle() }
+                    RoundButton(Icons.Filled.SkipPrevious, t("Previous")) { music.previous() }
                     RoundButton(
                         if (playback.status == PlaybackStatus.PLAYING) Icons.Filled.Pause else Icons.Filled.PlayArrow,
-                        if (playback.status == PlaybackStatus.PLAYING) "Pause" else "Play",
+                        if (playback.status == PlaybackStatus.PLAYING) t("Pause") else t("Play"),
                         big = true,
                         modifier = Modifier.focusRequester(playButton),
                     ) { music.togglePlayback() }
-                    RoundButton(Icons.Filled.SkipNext, "Next") { music.next() }
+                    RoundButton(Icons.Filled.SkipNext, t("Next")) { music.next() }
                     RoundButton(
                         if (queue.repeatMode == RepeatMode.ONE) Icons.Filled.RepeatOne else Icons.Filled.Repeat,
-                        when (queue.repeatMode) { RepeatMode.OFF -> "Repeat"; RepeatMode.ALL -> "Repeating all"; RepeatMode.ONE -> "Repeating this song" },
+                        when (queue.repeatMode) { RepeatMode.OFF -> t("Repeat"); RepeatMode.ALL -> t("Repeating all"); RepeatMode.ONE -> t("Repeating this song") },
                         lit = queue.repeatMode != RepeatMode.OFF,
                     ) { music.cycleRepeat() }
                 }
@@ -707,7 +712,7 @@ private fun NowPlayingPage(music: TvMusic, go: (TvPage) -> Unit, openArtist: (Tr
                         shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(12.dp)),
                         colors = ClickableSurfaceDefaults.colors(containerColor = Color.Transparent, contentColor = Quiet, focusedContainerColor = Ink, focusedContentColor = Page),
                     ) {
-                        Text("Up next: ${next.track.title} · ${next.track.artistLine}", fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
+                        Text(t("Up next: {0} · {1}", next.track.title, next.track.artistLine), fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp))
                     }
                 }
             }
@@ -724,7 +729,7 @@ private fun Progress(playback: PlaybackState) {
         Box(Modifier.fillMaxWidth(fraction).fillMaxHeight().background(Accent))
     }
     Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-        Text(if (playback.status == PlaybackStatus.RESOLVING) "Loading…" else clock(playback.positionMs), fontSize = 14.sp, color = Quiet)
+        Text(if (playback.status == PlaybackStatus.RESOLVING) t("Loading…") else clock(playback.positionMs), fontSize = 14.sp, color = Quiet)
         Spacer(Modifier.weight(1f))
         if (duration > 0) Text(clock(duration), fontSize = 14.sp, color = Quiet)
     }
@@ -757,13 +762,13 @@ private fun TogetherPage(music: TvMusic) {
     val account by music.account.collectAsState()
     var code by remember { mutableStateOf("") }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(start = 40.dp, end = 40.dp, top = 32.dp, bottom = 48.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-        item { PageTitle("Listen together", together.says) }
+        item { PageTitle(t("Listen together"), together.says) }
         together.message?.let { item { Text(it, fontSize = 18.sp, color = Accent) } }
         val view = together.view
         if (view == null && !account.signedIn) {
-            item { Note("Rooms are for people with a Noctorium account. Sign in under Settings.") }
+            item { Note(t("Rooms are for people with a Noctorium account. Sign in under Settings.")) }
         } else if (view == null) {
-            item { PillButton("Start a room", "together:start") { if (!together.busy) music.startRoom() } }
+            item { PillButton(t("Start a room"), "together:start") { if (!together.busy) music.startRoom() } }
             item {
                 BasicTextField(
                     value = code,
@@ -776,23 +781,23 @@ private fun TogetherPage(music: TvMusic) {
                     modifier = Modifier.width(420.dp).testTag("together:code"),
                     decorationBox = { inner ->
                         Box(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(Raised).padding(horizontal = 20.dp, vertical = 16.dp)) {
-                            if (code.isEmpty()) Text("Room code", color = Quiet, style = MaterialTheme.typography.titleLarge)
+                            if (code.isEmpty()) Text(t("Room code"), color = Quiet, style = MaterialTheme.typography.titleLarge)
                             inner()
                         }
                     },
                 )
             }
-            item { PillButton("Join", "together:join") { if (!together.busy) music.joinRoom(code) } }
+            item { PillButton(t("Join"), "together:join") { if (!together.busy) music.joinRoom(code) } }
         } else {
             item { Text(view.code, fontSize = 64.sp, fontWeight = FontWeight.Bold, color = Accent) }
-            item { Note("Join at listen.noctorium.xyz or in any Noctorium, with this code.") }
+            item { Note(t("Join at listen.noctorium.xyz or in any Noctorium, with this code.")) }
             items(view.members, key = { it.id }) { member ->
-                Text(if (member.host) "${member.name} (host)" else member.name, fontSize = 20.sp, color = Ink)
+                Text(if (member.host) t("{0} (host)", member.name) else member.name, fontSize = 20.sp, color = Ink)
             }
             if (together.isHost) item {
-                PillButton(if (view.room.everyone) "Keep the controls to yourself" else "Give everyone the controls", "together:everyone") { music.setRoomForEveryone(!view.room.everyone) }
+                PillButton(if (view.room.everyone) t("Keep the controls to yourself") else t("Give everyone the controls"), "together:everyone") { music.setRoomForEveryone(!view.room.everyone) }
             }
-            item { PillButton("Leave", "together:leave", music::leaveRoom) }
+            item { PillButton(t("Leave"), "together:leave", music::leaveRoom) }
         }
     }
 }
@@ -812,9 +817,9 @@ private fun PillButton(text: String, tag: String, onClick: () -> Unit) {
 @Composable
 private fun SettingsPage(openPhoneScreens: () -> Unit) {
     Column(Modifier.fillMaxSize().padding(start = 40.dp, end = 40.dp, top = 32.dp)) {
-        PageTitle("Settings")
+        PageTitle(t("Settings"))
         Text(
-            "Signing in to your services, and Noctorium's settings, are on Noctorium's full screens. They work with the remote too.",
+            t("Signing in to your services, and Noctorium's settings, are on Noctorium's full screens. They work with the remote too."),
             fontSize = 18.sp, color = Quiet, modifier = Modifier.width(720.dp),
         )
         Spacer(Modifier.height(20.dp))
@@ -824,12 +829,12 @@ private fun SettingsPage(openPhoneScreens: () -> Unit) {
             shape = ClickableSurfaceDefaults.shape(RoundedCornerShape(50)),
             colors = ClickableSurfaceDefaults.colors(containerColor = Accent, contentColor = OnAccent, focusedContainerColor = Ink, focusedContentColor = Page),
         ) {
-            Text("Open sign-in and settings", fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
+            Text(t("Open sign-in and settings"), fontSize = 17.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp))
         }
         Spacer(Modifier.height(36.dp))
-        Text("From your phone", fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink)
+        Text(t("From your phone"), fontSize = 20.sp, fontWeight = FontWeight.SemiBold, color = Ink)
         Text(
-            "Noctorium on a phone or computer on the same network finds this TV under Connect, and can play on it and drive it from there.",
+            t("Noctorium on a phone or computer on the same network finds this TV under Connect, and can play on it and drive it from there."),
             fontSize = 16.sp, color = Quiet, modifier = Modifier.width(720.dp).padding(top = 6.dp),
         )
     }
